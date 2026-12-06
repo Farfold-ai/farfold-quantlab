@@ -3,7 +3,9 @@
     python aihf_yahoo.py --set-key
     python aihf_yahoo.py --check
     python aihf_yahoo.py backtest earnings-drift.yaml --universe AAPL,MSFT,NVDA
-    python aihf_yahoo.py --model gemini-3.8-flash backtest <mandate.yaml> --universe NVDA
+    python aihf_yahoo.py --model gemini-3.8-flash backtest five-analysts.yaml --universe NVDA
+    python aihf_yahoo.py analyze NVDA            (분석가 다섯 명에게 한 번씩, --date YYYY-MM-DD 선택)
+    --yes                                        (무료 하루 한도 20회를 넘어도 묻지 않고 실행)
 
 명령 인자는 원래 `aihf`와 같습니다. 바뀌는 것은 데이터 출처 하나입니다.
 원본: https://github.com/virattt/ai-hedge-fund (MIT License)
@@ -24,17 +26,28 @@ if __name__ == "__main__" and os.name == "nt" and not sys.flags.utf8_mode:
     except KeyboardInterrupt:
         sys.exit(130)
 
+import json
 from datetime import timedelta
+from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
 
 import hedge_fund.run as run
+from hedge_fund.backtesting.fund import rebalance_grid
 from hedge_fund.data.cached import DEFAULT_CACHE_DIR
 from hedge_fund.data.client import CallMeter
 from hedge_fund.data.models import CompanyFacts, EarningsData, EarningsRecord, FinancialMetrics, Price
-from hedge_fund.llm import env_var_for, load_api_models, provider_for
+from hedge_fund.data.sessions import completed_through, session_closes
+from hedge_fund.features.snapshot import InsufficientData
+from hedge_fund.fund import Fund, load_spec, normalize_universe
+from hedge_fund.llm import env_var_for, load_api_models, prompt_key, provider_for
+from hedge_fund.paper import Ledger, load_deployed
+from hedge_fund.paths import PAPER_DIR, RESEARCH_DIR
+from hedge_fund.pipeline.session import is_rebalance_session
+from hedge_fund.signals import ALPHA_MODEL_REGISTRY, LLMAgent
 from hedge_fund.tui.keys import apply_credentials
+from hedge_fund.tui.shared import BACKTEST_DAYS
 
 
 def num(df, row, cols):
@@ -257,15 +270,154 @@ def self_check():
     print("ok")
 
 
+# ---------------------------------------------------------------------------
+# 다섯 분석가: 한국어 근거, 호출 수 미리 보기, 한 종목 분석(analyze)
+# ---------------------------------------------------------------------------
+
+ANALYSTS_KO = {"buffett": "버핏", "munger": "멍거", "graham": "그레이엄", "lynch": "린치", "druckenmiller": "드러켄밀러"}
+DIRECTION_KO = {"bullish": "긍정", "neutral": "중립", "bearish": "부정"}
+FREE_DAILY_CALLS = 20  # Gemini 무료 키의 gemini-3.8-flash 하루 한도
+DISCLAIMER = "분석가의 관점 차이를 보여 주는 교육용 결과이며 투자 판단이나 매매 권유가 아닙니다."
+
+# 분석가 프롬프트 끝에 한 문단을 붙여 근거(reasoning)만 한국어로 받습니다.
+# JSON 키와 signal 값은 영어 그대로라 aihf의 응답 검사(_parse)를 그대로 통과합니다.
+KOREAN_REASONING = ('\n\nWrite the "reasoning" value in Korean (한국어, 합니다체, 2-3 sentences). '
+                    'Keep the JSON keys and the "signal" value in English exactly as the schema shows.')
+for _name in ANALYSTS_KO:
+    _cls = ALPHA_MODEL_REGISTRY[_name]
+    _cls.get_system_prompt = (lambda original: lambda self: original(self) + KOREAN_REASONING)(_cls.get_system_prompt)
+
+
+def opinion_rows(signals):
+    """의견을 결과 파일에 넣을 모양으로 바꿉니다."""
+    return [{"date": s.date, "ticker": s.ticker, "analyst": s.model_name,
+             "analyst_ko": ANALYSTS_KO.get(s.model_name, s.model_name),
+             "direction": "기권" if s.metadata.get("abstained") else DIRECTION_KO.get(s.metadata.get("signal"), "?"),
+             "confidence": s.metadata.get("confidence"),
+             "reasoning": s.metadata.get("abstain_reason") if s.metadata.get("abstained") else s.reasoning}
+            for s in signals]
+
+
+def call_counts(signals):
+    """이번 실행에서 Gemini에 보낸 요청 수: 새로 받은 의견 + 실패한 요청. 캐시에서 읽은 의견은 0회."""
+    new = sum(1 for s in signals if not s.metadata.get("abstained") and not s.metadata.get("cached"))
+    failed = sum(1 for s in signals if str(s.metadata.get("abstain_reason", "")).startswith(("LLM call failed", "parse failed")))
+    return new + failed, failed
+
+
+def estimate_calls(fund, tickers, dates, data):
+    """새로 필요한 Gemini 요청 수를 셉니다. 분석가 × 종목 × 날짜마다 실제 프롬프트를 만들어 캐시에 없는 것만 셉니다."""
+    missing = set()
+    for _, staff in fund.strategies:
+        for agent in staff:
+            if not isinstance(agent, LLMAgent):
+                continue
+            system = agent.get_system_prompt()
+            for ticker in tickers:
+                for day in dates:
+                    try:
+                        user = agent.build_user_prompt(agent.build_snapshot(ticker, day, data))
+                    except InsufficientData:
+                        continue  # 자료 부족이면 요청하지 않고 기권합니다
+                    key = prompt_key(agent.name, agent._llm.model, system, user)
+                    hit = agent._cache.get(key)
+                    if not (hit and "parsed" in hit):
+                        missing.add(key)
+    return len(missing)
+
+
+def confirm_budget(estimate, yes, what):
+    say(f"[호출 미리 보기] {what}: 새 Gemini 요청 약 {estimate}회 · 캐시에 있는 의견은 다시 묻지 않음 · 무료 하루 한도 {FREE_DAILY_CALLS}회")
+    if estimate <= FREE_DAILY_CALLS or yes:
+        return
+    try:
+        answer = input(f"무료 하루 한도 {FREE_DAILY_CALLS}회를 넘습니다. 계속할까요? (y/N) ")
+    except EOFError:
+        answer = ""
+    if answer.strip().lower() != "y":
+        sys.exit("[중단] 종목 수나 기간을 줄여서 다시 실행하세요. 계속하려면 --yes를 붙입니다.")
+
+
+def latest_session(data, benchmark="SPY"):
+    """장이 끝난 가장 최근 거래일."""
+    end = completed_through()
+    start = str(pd.Timestamp(end) - pd.Timedelta(days=14))[:10]
+    return list(session_closes(data, benchmark, start, end))[-1]
+
+
+def preview(argv, yes):
+    """backtest·paper tick 전에 Gemini 요청 수를 미리 셉니다. LLM 분석가가 없으면 아무것도 하지 않습니다."""
+    args = run._parser().parse_args(argv)
+    data = run.CachedDataClient(YahooClient())
+    if args.command == "backtest":
+        spec = load_spec(args.mandate)
+        tickers = normalize_universe(args.universe.replace(",", " ").split()) if args.universe else []
+        end = args.end or completed_through()
+        start = args.start or str(pd.Timestamp(end) - pd.Timedelta(days=BACKTEST_DAYS))[:10]
+        days = list(session_closes(data, spec.benchmark, start, end))
+        dates = sorted(set(rebalance_grid(days, spec.rebalance)) | set(days[-1:]))
+        fund, what = Fund(spec, blind=True), f"백테스트 {start} ~ {end}, 의견을 묻는 날 {len(dates)}일"
+    elif args.command == "paper" and args.action == "tick":
+        deployed = load_deployed(PAPER_DIR / args.name)
+        spec, tickers = deployed.spec, deployed.universe
+        latest = Ledger(PAPER_DIR / args.name).latest()
+        day = latest_session(data, spec.benchmark)
+        if not is_rebalance_session(day, latest.session if latest else None, spec.rebalance):
+            return
+        fund, dates, what = Fund(spec), [day], f"모의투자 {day}"
+    else:
+        return
+    if any(isinstance(a, LLMAgent) for _, staff in fund.strategies for a in staff):
+        confirm_budget(estimate_calls(fund, tickers, dates, data), yes, what)
+
+
+def analyze(ticker, day, yes):
+    """analyze: 한 종목을 다섯 분석가에게 한 번씩 묻고 한국어 보고서를 출력합니다."""
+    data = run.CachedDataClient(YahooClient())
+    ticker = normalize_universe([ticker])[0]
+    day = day or latest_session(data)
+    agents = [ALPHA_MODEL_REGISTRY[name]() for name in ANALYSTS_KO]  # 실시간 분석이라 회사 이름을 가리지 않습니다
+    fund = type("Staff", (), {"strategies": [(None, agents)]})()
+    confirm_budget(estimate_calls(fund, [ticker], [day], data), yes, f"{ticker} {day} 분석")
+    signals = [agent.predict(ticker, day, data) for agent in agents]
+    rows = opinion_rows(signals)
+    calls, failed = call_counts(signals)
+    print(f"\n{ticker} · 기준일 {day} · 데이터 Yahoo Finance · 모델 {agents[0]._llm.model}\n")
+    for row in rows:
+        conf = f" · 확신도 {row['confidence']:.0f}점" if row["confidence"] is not None else ""
+        print(f"[{row['analyst_ko']}] {row['direction']}{conf}")
+        print(f"  {row['reasoning']}\n")
+    count = {d: sum(r["direction"] == d for r in rows) for d in ("긍정", "중립", "부정", "기권")}
+    print(" · ".join(f"{d} {n}명" for d, n in count.items() if n or d != "기권"))
+    print(f"Gemini 요청 {calls}회 (실패 {failed}회)")
+    explain_errors(signals)
+    print(DISCLAIMER)
+    RESEARCH_DIR.mkdir(parents=True, exist_ok=True)
+    path = RESEARCH_DIR / f"analyze-{ticker}-{day}.json"
+    path.write_text(json.dumps({"ticker": ticker, "date": day, "data": "Yahoo Finance", "model": agents[0]._llm.model,
+                                "opinions": rows, "counts": count, "gemini_calls": calls, "failed_calls": failed,
+                                "note": DISCLAIMER}, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("저장:", path)
+
+
+def write_korean_summary(path, payload):
+    """aihf 결과 파일 옆에 한국어 요약 JSON을 남깁니다."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({**payload, "data": "Yahoo Finance", "note": DISCLAIMER}, ensure_ascii=False, indent=2),
+                    encoding="utf-8")
+    say("  한국어 요약 저장:", path)
+
+
 # aihf가 데이터 클라이언트를 만드는 자리를 Yahoo로 바꿉니다. 캐시도 따로 둡니다.
 run.FDClient = YahooClient
 _cached = run.CachedDataClient
 run.CachedDataClient = lambda client, **kw: _cached(client, cache_dir=DEFAULT_CACHE_DIR.parent / "yahoo", **kw)
 
-# 실행 결과를 받아 두었다가 끝에 한국어 요약을 출력합니다.
-_results, _backtest_fund, _tick = [], run.backtest_fund, run.tick
+# 실행 결과와 저장 위치를 받아 두었다가 끝에 한국어 요약을 출력합니다.
+_results, _saved, _backtest_fund, _tick, _save = [], [], run.backtest_fund, run.tick, run.save_result
 run.backtest_fund = lambda *a, **k: _results.append(_backtest_fund(*a, **k)) or _results[-1]
 run.tick = lambda *a, **k: _results.append(_tick(*a, **k)) or _results[-1]
+run.save_result = lambda result: _saved.append(_save(result)) or _saved[-1]
 
 if __name__ == "__main__":
     if "--set-key" in sys.argv:
@@ -277,14 +429,49 @@ if __name__ == "__main__":
     # 실패한 LLM 호출마다 나오는 긴 영어 오류 대신 끝의 한국어 요약에서 한 번 안내합니다.
     logging.getLogger("hedge_fund.signals.llm_agent").setLevel(logging.ERROR)
     apply_credentials()
-    problem = check_model(sys.argv[1:])
+    argv = [a for a in sys.argv[1:] if a != "--yes"]
+    yes = len(argv) < len(sys.argv) - 1
+    if "analyze" in argv:
+        rest = argv[argv.index("analyze") + 1:]
+        if not rest or rest[0].startswith("-"):
+            sys.exit("[중단] 종목 코드를 적어 주세요. 예: python aihf_yahoo.py analyze NVDA")
+        if "--model" not in argv and not os.environ.get("HEDGE_FUND_LLM_MODEL"):
+            argv = ["--model", "gemini-3.8-flash", *argv]  # analyze의 기본 모델
+    problem = check_model(argv)
     if problem:
         sys.exit(f"[중단] {problem}")
+    if "--model" in argv:
+        os.environ["HEDGE_FUND_LLM_MODEL"] = argv[argv.index("--model") + 1]
+    if "analyze" in argv:
+        analyze(rest[0], rest[rest.index("--date") + 1] if "--date" in rest[:-1] else None, yes)
+        sys.exit(0)
+    if os.environ.get("HEDGE_FUND_LLM_MODEL"):
+        try:
+            preview(argv, yes)
+        except (ValueError, OSError):
+            pass  # 설정 파일이나 펀드 이름이 틀렸으면 이어서 실행되는 aihf가 그 오류를 알려 줍니다
+    sys.argv = [sys.argv[0], *argv]
     run.main()
     for result in _results:
+        signals = opinions(result.records if hasattr(result, "metrics") else [result])
+        calls, failed = call_counts(signals)
         if hasattr(result, "metrics"):
             summarize_backtest(result)
+            m = result.metrics
+            if _saved:
+                write_korean_summary(_saved[-1].with_name(_saved[-1].stem + "-ko.json"), {
+                    "kind": "backtest", "fund": result.fund, "start": result.start, "end": result.end,
+                    "universe": result.universe, "return": m.total_return_pct, "benchmark": result.benchmark,
+                    "benchmark_return": m.benchmark_return_pct, "max_drawdown": m.max_drawdown_pct,
+                    "orders": m.n_orders, "gemini_calls": calls, "failed_calls": failed,
+                    "opinions": opinion_rows(signals)})
         else:  # paper tick 한 번
             say(f"\n[요약] 모의투자 {result.session} · 순자산 ${result.nav:,.2f} · 데이터 Yahoo Finance · 교육용 모의 결과")
-            print_opinions(opinions([result]))
-            explain_errors(opinions([result]))
+            print_opinions(signals)
+            explain_errors(signals)
+            name = argv[argv.index("tick") + 1]
+            write_korean_summary(RESEARCH_DIR / f"paper-{name}-{result.session}-ko.json", {
+                "kind": "paper", "fund": name, "session": result.session, "nav": result.nav,
+                "gemini_calls": calls, "failed_calls": failed, "opinions": opinion_rows(signals)})
+        if signals:
+            say(f"  Gemini 요청 {calls}회 (실패 {failed}회)")

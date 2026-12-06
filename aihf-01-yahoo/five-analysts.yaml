@@ -1,0 +1,37 @@
+# FARFOLD 설정: aihf의 LLM 분석가 다섯 명(버핏·멍거·그레이엄·린치·드러켄밀러)을 모두 씁니다.
+# 교육용 모의 설정입니다. 실제 주문을 내지 않습니다.
+#
+# 전략을 둘로 나눈 이유:
+# - 버핏·멍거·그레이엄·린치는 aihf에서 long_only 분석가이고 의견 기간이 252거래일(약 1년)입니다.
+# - 드러켄밀러는 long_short 분석가이고 의견 기간이 126거래일(약 6개월)입니다.
+# - aihf는 한 전략에 한 가지 기간만 두라고 권합니다(portfolio/construction.py blend_signals 설명).
+#   그래서 기간이 같은 네 명을 한 전략에, 드러켄밀러를 다른 전략에 둡니다.
+#
+# 드러켄밀러의 부정(bearish) 의견:
+# - inflection 전략은 long_short 모드라 부정 의견이 이 전략 몫(전체의 1/5) 안에서 공매도 비중이 됩니다.
+# - 펀드 전체에서는 두 전략의 비중을 더해 종목 하나의 순비중이 정해집니다. 예: 네 명 긍정, 드러켄밀러 부정이면 0.8 - 0.2 = 0.6.
+# - 아래 위험 한도가 종목당 25%, 총노출 100%로 다시 자릅니다.
+# - 공매도를 빼고 싶으면 inflection 전략의 mode를 long_only로 바꿉니다. 그러면 드러켄밀러의 부정 의견은 비중 0이 됩니다.
+schema_version: 2
+name: five-analysts
+strategies:
+  - name: quality-value        # 장기 가치·품질: 네 명이 같은 무게로 한 표씩
+    blend: {mode: long_only}
+    weight: 4                  # 분석가 수만큼: 다섯 명이 펀드 안에서 같은 몫을 갖게 합니다
+    models:
+      - name: buffett
+      - name: munger
+      - name: graham
+      - name: lynch
+  - name: inflection           # 추세 변화: 드러켄밀러 한 명
+    blend: {mode: long_short}
+    weight: 1
+    models:
+      - name: druckenmiller
+rebalance: weekly
+benchmark: SPY
+risk:
+  max_position_pct: 0.25       # 종목 하나는 순자산의 25%까지
+  max_gross_exposure: 1.0      # 롱과 숏을 더한 노출은 100%까지
+  halve_drawdown_pct: 0.10     # 고점 대비 10% 하락하면 비중을 절반으로
+  max_drawdown_pct: 0.20       # 고점 대비 20% 하락하면 전부 현금으로

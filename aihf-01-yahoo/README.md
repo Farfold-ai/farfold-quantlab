@@ -16,6 +16,11 @@ aihf는 기본으로 Financial Datasets에서 데이터를 받고, 키 없이 �
 - 모델 이름과 키 이름을 실행 전에 확인하고, 문제가 있으면 한국어로 알려 줍니다.
 - 한국어 Windows에서 생기는 `cp949` 오류를 피합니다.
 - 실행이 끝나면 기간·수익률·SPY 비교·최대 낙폭·주문 수·분석가 의견을 한국어로 요약합니다.
+- 분석가 다섯 명(버핏·멍거·그레이엄·린치·드러켄밀러)을 모두 쓰는 설정 `five-analysts.yaml`을 넣었습니다.
+- `analyze` 명령으로 한 종목을 다섯 분석가에게 한 번씩 묻습니다.
+- 분석가의 판단 근거를 한국어로 받습니다.
+- Gemini를 부르기 전에 새 요청 수를 미리 알려 주고, 하루 한도 20회를 넘으면 계속할지 묻습니다.
+- 결과 옆에 한국어 요약 JSON을 저장합니다.
 
 ## 설치 (Windows PowerShell 기준)
 
@@ -34,11 +39,27 @@ py -3.12 aihf_yahoo.py --check
 - `--set-key`는 키를 물어봅니다. 키를 붙여 넣고 Enter를 누릅니다. 이 줄은 터미널에서 직접 실행합니다.
 - `--check`의 마지막 줄에 `ok`가 나오면 준비가 끝난 것입니다.
 
+## 한 종목 분석
+
+```powershell
+py -3.12 aihf_yahoo.py analyze NVDA
+```
+
+- 장이 끝난 가장 최근 거래일 기준으로, 분석가 다섯 명에게 한 번씩 묻습니다. Gemini 요청은 최대 5회입니다.
+- 분석가마다 방향(긍정·중립·부정), 확신도, 한국어 판단 근거를 출력합니다.
+- 다른 날짜는 `--date 2026-11-30`처럼 지정합니다.
+- 결과는 `$HOME\.hedge-fund\research\analyze-NVDA-<날짜>.json`에 저장됩니다.
+- 같은 명령을 다시 실행하면 저장해 둔 답을 읽으므로 Gemini 요청은 0회입니다. 실패한 분석가만 다시 묻습니다.
+
 ## 백테스트
 
 ```powershell
-py -3.12 aihf_yahoo.py --model gemini-3.8-flash backtest $HOME\.hedge-fund\mandates\example.yaml --universe NVDA --start 2026-09-01 --end 2026-12-04
+py -3.12 aihf_yahoo.py --model gemini-3.8-flash backtest five-analysts.yaml --universe NVDA --start 2026-09-01 --end 2026-12-04
 ```
+
+`five-analysts.yaml`은 버핏·멍거·그레이엄·린치를 한 전략(매수만), 드러켄밀러를 다른 전략(매수·공매도)에 둡니다.
+드러켄밀러가 부정 의견을 내면 그 전략 몫(전체의 1/5) 안에서 공매도 비중이 됩니다. 자세한 설명은 파일 첫머리 주석에 있습니다.
+aihf 기본 설정(`$HOME\.hedge-fund\mandates\example.yaml`)은 분석가 세 명과 pead 모델을 씁니다.
 
 LLM 없이 실적 발표 뒤 흐름(pead) 모델만 쓰려면 `earnings-drift.yaml`을 씁니다.
 
@@ -49,7 +70,7 @@ py -3.12 aihf_yahoo.py backtest earnings-drift.yaml --universe AAPL,MSFT,NVDA --
 ## 모의투자
 
 ```powershell
-py -3.12 aihf_yahoo.py --model gemini-3.8-flash paper create nv --mandate $HOME\.hedge-fund\mandates\example.yaml --universe NVDA
+py -3.12 aihf_yahoo.py --model gemini-3.8-flash paper create nv --mandate five-analysts.yaml --universe NVDA
 py -3.12 aihf_yahoo.py --model gemini-3.8-flash paper tick nv
 py -3.12 aihf_yahoo.py paper status nv
 ```
@@ -60,6 +81,7 @@ py -3.12 aihf_yahoo.py paper status nv
 ## 무료 키 한도
 
 - 무료 등급의 `gemini-3.8-flash`는 하루 20회까지 부를 수 있습니다.
+- 실행 전에 `[호출 미리 보기]` 줄이 새 요청 수를 알려 줍니다. 20회를 넘으면 계속할지 묻고, `--yes`를 붙이면 묻지 않습니다.
 - 재무 자료가 바뀌지 않은 날은 저장해 둔 답을 다시 쓰므로, 종목 1개·3개월 백테스트는 새 호출이 몇 번뿐입니다.
 - 한도를 넘으면 그 의견은 기권으로 처리됩니다. 다음 날 같은 명령을 다시 실행하면 기권한 의견만 다시 요청합니다.
 - 무료 등급 입력은 Google이 제품 개선에 쓸 수 있으므로 개인정보는 넣지 않습니다.
