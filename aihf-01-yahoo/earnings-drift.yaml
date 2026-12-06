@@ -1,0 +1,16 @@
+# Earnings drift only: the pead model, no LLM.
+schema_version: 2
+name: earnings-drift-yahoo
+strategies:
+  - name: earnings-drift
+    blend: {mode: long_short}
+    weight: 1.0
+    models:
+      - name: pead
+rebalance: weekly
+benchmark: SPY
+risk:
+  max_position_pct: 0.25
+  max_gross_exposure: 1.0
+  halve_drawdown_pct: 0.10
+  max_drawdown_pct: 0.20
