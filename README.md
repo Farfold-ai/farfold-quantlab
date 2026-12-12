@@ -13,7 +13,7 @@
 |---|---|---|
 | 하는 일 | 투자 대가 다섯 명의 철학을 본뜬 AI에게 같은 기업을 분석시키고, 백테스트와 모의투자까지 실행합니다 | 다섯 AI 에이전트가 일을 나눠 조사하고 보고하는 과정을 사무실 화면으로 봅니다 |
 | 원래 프로그램 | [ai-hedge-fund](https://github.com/virattt/ai-hedge-fund) 2.7.2 | [TradingAgents](https://github.com/TauricResearch/TradingAgents) 1.0.2 |
-| FARFOLD가 더한 것 | 무료 Yahoo 데이터 연결, 한국어 요약, 호출 횟수 미리 보기 | 사무실 화면, 무료 모델 선택, 키 없이 쓰는 한국어 담당 네 명 |
+| FARFOLD가 더한 것 | 무료 Yahoo 데이터 연결, 한국어 요약, 호출 횟수 미리 보기 | 사무실 화면, 무료 모델 선택, 데이터 키가 필요 없는 한국어 담당 네 명 |
 | 필요한 것 | Git, Python 3.12 | Git, Node 22 이상 |
 | AI 연결 | Gemini 무료 키 | OpenRouter 무료 키 (예시 회의 재생은 키 없이) |
 | 무료 한도 | 하루 20회 · 한 종목 분석에 최대 5회 | 하루 50회 · 네 담당 회의에 30회쯤 |
