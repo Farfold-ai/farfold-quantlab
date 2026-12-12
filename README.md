@@ -18,7 +18,7 @@
 | AI 연결 | Gemini 무료 키 | OpenRouter 무료 키 (예시 회의 재생은 키 없이) |
 | 무료 한도 | 하루 20회 · 한 종목 분석에 최대 5회 | 하루 50회 · 네 담당 회의에 30회쯤 |
 | 확인한 환경 | Windows | Windows (macOS · Linux는 미확인) |
-| 설명 글 | [AI 헤지펀드 1편](https://farfold.kr/guides/ai-hedge-fund-read) | [폴더 README](tradingagents-office/README.md) |
+| 설명 글 | [AI 헤지펀드 가이드](https://farfold.kr/guides/ai-hedge-fund-read) | [AI 리서치 사무실 가이드](https://farfold.kr/guides/tradingagents-office) |
 
 처음이라면 `tradingagents-office`의 예시 회의 재생부터 해 보세요. 키를 만들지 않아도 됩니다.
 
