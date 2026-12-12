@@ -1,0 +1,14 @@
+{
+  "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+  "sync": "off",
+  "limits": {
+    "question": {
+      "time": "10m"
+    }
+  },
+  "providers": {
+    "openrouter": {
+      "contextWindow": 131072
+    }
+  }
+}

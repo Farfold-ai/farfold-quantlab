@@ -1,0 +1,8 @@
+{
+  "name": "tradingagents-office",
+  "private": true,
+  "type": "module",
+  "description": "TradingAgents 연구 회의를 픽셀 회의실 + 큰 화면으로 보여 주는 로컬 앱",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.mjs" }
+}

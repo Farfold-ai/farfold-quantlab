@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FARFOLD 리서치 룸 · TradingAgents</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="office.css">
+</head>
+<body>
+<div id="stage">
+  <div id="room">
+    <canvas id="cv" width="1080" height="900"></canvas>
+    <div id="screen">
+      <div class="sc-top"><span class="sc-live" id="scMode">재생</span><span id="scTitle">FARFOLD 리서치 룸</span><span class="sc-asof" id="scAsof"></span></div>
+      <div class="sc-body">
+        <div class="sc-chart"><div class="sc-sym" id="scSym">—</div><svg id="chart" viewBox="0 0 400 190" preserveAspectRatio="none"></svg><div class="sc-src" id="scSrc"></div></div>
+        <div class="sc-now" id="scNow"></div>
+      </div>
+    </div>
+    <div id="bubbles"></div>
+  </div>
+  <aside id="side">
+    <header>
+      <div class="brand">FARFOLD 리서치 룸</div>
+      <div class="ctl">
+        <select id="replay"></select>
+        <button data-speed="1">1×</button><button data-speed="2" class="on">2×</button><button data-speed="4">4×</button>
+        <button id="play">▶ 재생</button>
+      </div>
+    </header>
+    <section class="agenda"><div class="lbl">오늘의 안건</div><div id="question">재생할 회의를 고르세요</div></section>
+    <section id="roster"></section>
+    <section id="log"></section>
+    <form id="ask"><label class="pick">회의에 쓸 모델 <select id="model"></select></label><input id="q" aria-label="회의 안건" placeholder="질문해서 회의 열기 (예: NVDA 연구 회의를 열어 줘)" autocomplete="off"><button>회의 시작</button></form>
+    <footer>교육용 · 투자 권유 아님 · 보고는 AI 출력이며 틀릴 수 있음 · 엔진 TradingAgents(비공식 화면) · 시세 Yahoo Finance</footer>
+  </aside>
+</div>
+<script src="office.js"></script>
+</body>
+</html>

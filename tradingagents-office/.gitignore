@@ -1,0 +1,10 @@
+.env
+TradingAgents/
+node_modules/
+_old/
+ta-home/*
+!ta-home/config.json
+!ta-home/agents/
+# 내가 연 회의와 시세 파일은 올라가지 않는다. 예시 회의 하나만 저장소에 둔다.
+replays/*
+!replays/NVDA-20261212-nemotron.jsonl
