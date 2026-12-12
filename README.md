@@ -9,16 +9,16 @@
 
 ## 무엇을 해 볼까요?
 
-| | [aihf-01-yahoo](aihf-01-yahoo/) | [tradingagents-office](tradingagents-office/) |
-|---|---|---|
-| 하는 일 | 투자 대가 다섯 명의 철학을 본뜬 AI에게 같은 기업을 분석시키고, 백테스트와 모의투자까지 실행합니다 | 다섯 AI 에이전트가 일을 나눠 조사하고 보고하는 과정을 사무실 화면으로 봅니다 |
-| 원래 프로그램 | [ai-hedge-fund](https://github.com/virattt/ai-hedge-fund) 2.7.2 | [TradingAgents](https://github.com/TauricResearch/TradingAgents) 1.0.2 |
-| FARFOLD가 더한 것 | 무료 Yahoo 데이터 연결, 한국어 요약, 호출 횟수 미리 보기 | 사무실 화면, 무료 모델 선택, 데이터 키가 필요 없는 한국어 담당 네 명 |
-| 필요한 것 | Git, Python 3.12 | Git, Node 22 이상 |
-| AI 연결 | Gemini 무료 키 | OpenRouter 무료 키 (예시 회의 재생은 키 없이) |
-| 무료 한도 | 하루 20회 · 한 종목 분석에 최대 5회 | 하루 50회 · 네 담당 회의에 30회쯤 |
-| 확인한 환경 | Windows | Windows (macOS · Linux는 미확인) |
-| 설명 글 | [AI 헤지펀드 가이드](https://farfold.kr/guides/ai-hedge-fund-read) | [AI 리서치 사무실 가이드](https://farfold.kr/guides/tradingagents-office) |
+| | [aihf-01-yahoo](aihf-01-yahoo/) | [tradingagents-office](tradingagents-office/) | [finance-lab](finance-lab/) |
+|---|---|---|---|
+| 하는 일 | 투자 대가 다섯 명의 철학을 본뜬 AI에게 같은 기업을 분석시키고, 백테스트와 모의투자까지 실행합니다 | 다섯 AI 에이전트가 일을 나눠 조사하고 보고하는 과정을 사무실 화면으로 봅니다 | 기업 한 곳의 실적, 기업가치 가정, 주가 위험을 눌러 보는 화면 세 개로 만듭니다 |
+| 원래 프로그램 | [ai-hedge-fund](https://github.com/virattt/ai-hedge-fund) 2.7.2 | [TradingAgents](https://github.com/TauricResearch/TradingAgents) 1.0.2 | 스킬 세 개: [yfinance-data](https://github.com/himself65/finance-skills), [dcf-model](https://github.com/anthropics/financial-services), [historical-risk](https://github.com/JoelLewis/finance_skills) |
+| FARFOLD가 더한 것 | 무료 Yahoo 데이터 연결, 한국어 요약, 호출 횟수 미리 보기 | 사무실 화면, 무료 모델 선택, 데이터 키가 필요 없는 한국어 담당 네 명 | 화면 틀, 엑셀·스킬과 값이 같은지 확인하는 코드 |
+| 필요한 것 | Git, Python 3.12 | Git, Node 22 이상 | Git, Python 3.11 이상, Node.js, Claude Code |
+| AI 연결 | Gemini 무료 키 | OpenRouter 무료 키 (예시 회의 재생은 키 없이) | Claude Code |
+| 무료 한도 | 하루 20회 · 한 종목 분석에 최대 5회 | 하루 50회 · 네 담당 회의에 30회쯤 | 내 Claude 요금제 사용량을 씁니다 |
+| 확인한 환경 | Windows | Windows (macOS · Linux는 미확인) | Windows (macOS는 미확인) |
+| 설명 글 | [AI 헤지펀드 가이드](https://farfold.kr/guides/ai-hedge-fund-read) | [AI 리서치 사무실 가이드](https://farfold.kr/guides/tradingagents-office) | [폴더 README](finance-lab/README.md) |
 
 처음이라면 `tradingagents-office`의 예시 회의 재생부터 해 보세요. 키를 만들지 않아도 됩니다.
 
@@ -77,4 +77,4 @@ py -3.12 aihf_yahoo.py analyze NVDA
 
 실행이 막히면 [Issues](https://github.com/Farfold-ai/farfold-quantlab/issues)에 폴더 이름, 운영체제, 오류 원문을 남겨 주세요. 키와 개인정보는 지우고 올립니다.
 
-코드는 [MIT License](LICENSE)입니다. 폴디 캐릭터와 FARFOLD 이름은 포함되지 않습니다. 원래 프로그램의 라이선스는 ai-hedge-fund가 MIT, TradingAgents가 Apache-2.0입니다. FARFOLD는 두 프로젝트, Google, OpenRouter, Yahoo와 관계가 없습니다.
+코드는 [MIT License](LICENSE)입니다. 폴디 캐릭터와 FARFOLD 이름은 포함되지 않습니다. 원래 프로그램의 라이선스는 ai-hedge-fund가 MIT, TradingAgents가 Apache-2.0입니다. finance-lab에서 내려받는 스킬은 각 저장소의 라이선스를 따릅니다. FARFOLD는 이 프로젝트들, 스킬 제작자, Google, Anthropic, OpenRouter, Apple, Yahoo와 관계가 없습니다.

@@ -1,0 +1,7 @@
+.venv/
+data/
+output/
+.agents/
+.claude/
+skills-lock.json
+__pycache__/
