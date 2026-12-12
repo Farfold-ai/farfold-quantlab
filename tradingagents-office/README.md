@@ -1,8 +1,6 @@
 # AI 리서치 사무실
 
-TradingAgents를 OpenRouter 모델로 실행하고 사무실 화면으로 보는 비공식 앱입니다.
-
-오픈소스 AI 리서치 엔진 [TradingAgents](https://github.com/TauricResearch/TradingAgents)의 조사 과정을 픽셀 사무실로 보여 주는 로컬 앱입니다.
+오픈소스 AI 리서치 엔진 [TradingAgents](https://github.com/TauricResearch/TradingAgents)를 OpenRouter 모델로 실행하고, 조사 과정을 픽셀 사무실로 보여 주는 비공식 로컬 앱입니다.
 팀장이 일을 나누고, 네 담당이 자료를 찾아 보고하고, 팀장이 정리합니다.
 
 - AI는 [OpenRouter](https://openrouter.ai)로 연결합니다. 화면에서 무료 모델을 골라 회의를 엽니다.
@@ -11,6 +9,8 @@ TradingAgents를 OpenRouter 모델로 실행하고 사무실 화면으로 보는
 
 > 교육용 프로그램입니다. 투자 권유가 아니며 주문 기능이 없습니다. 등장인물은 AI 에이전트입니다.
 > 회의 보고서는 AI 모델의 출력이며 틀릴 수 있고, FARFOLD의 종목 의견이 아닙니다. 예시 기록의 수치는 2026-12-12 실행 시점 값입니다.
+
+![담당들이 책상에서 자료를 찾고 큰 화면에 차트가 나오는 사무실](docs/office.jpg)
 
 ## 설치
 
