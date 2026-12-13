@@ -10,7 +10,7 @@ JSON은 아래 EXAMPLE과 같은 모양입니다(회사와 숫자는 지어낸 �
 - capex(설비투자)는 양수로 적습니다. 자료가 없는 값은 null
 - discountYears: 해마다 몇 년치를 할인했는지. 엑셀과 똑같이
 - excelValue: 엑셀 수식으로 계산한 기업가치. 이 파일의 계산과 0.1% 넘게 다르면 멈춥니다
-- skillResult: historical-risk 스킬의 결과(단위 %). 이 파일의 계산과 0.1 넘게 다르면 멈춥니다
+- quantstats: QuantStats로 계산한 결과(단위 %). 이 파일의 계산과 0.1 넘게 다르면 멈춥니다
 """
 import datetime as dt, json, math, pathlib, statistics, sys
 
@@ -29,7 +29,7 @@ EXAMPLE = {
             {"name": "낙관적", "growth": [0.08] * 5, "margin": [0.22] * 5, "discountRate": 0.09, "terminalGrowth": 0.025, "excelValue": 4641.2}],
         "practiceAssumptions": ["주식 위험 프리미엄 5%"]},
     3: {"project": 3, **COMMON, "prices": {"file": "data/company-price.xlsx", "sheet": "주가"},
-        "skillResult": {"maxDrawdown": -33.4, "var95": 2.5, "volatility": 27.1}},
+        "quantstats": {"maxDrawdown": -20.0, "worstDay": -5.0, "volatility": 18.0}},
 }
 TO_EOK = {"백만 달러": 0.01, "백만 원": 0.01, "억 원": 1}
 num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
@@ -118,7 +118,7 @@ def risk(px):
 
 def render(d, extra=None):
     """화면에 필요 없는 값(엑셀 대조값, 가격 파일 위치)은 빼고 틀에 넣는다."""
-    data = {k: v for k, v in d.items() if k not in ("prices", "skillResult")}
+    data = {k: v for k, v in d.items() if k not in ("prices", "quantstats")}
     if "unit" in d: data.update(toEok=TO_EOK[d["unit"]], money=d["unit"].split()[1])
     if "scenarios" in d: data["scenarios"] = [{k: v for k, v in s.items() if k != "excelValue"} for s in d["scenarios"]]
     blob = json.dumps({**data, **(extra or {})}, ensure_ascii=False).replace("</", "<\\/")
@@ -147,12 +147,13 @@ def main(src, out):
         for n, x, v, ok in rows: print(f"{n} | {x:,.0f} | {v:,.0f} | {'예' if ok else '아니요'}"); same &= ok
         if not same: stop("엑셀과 값이 다릅니다. JSON의 비율과 discountYears를 엑셀과 맞춰 주세요. excelValue를 이 화면의 값으로 바꾸면 안 됩니다")
     if d["project"] == 3:
-        extra = risk(prices(d["prices"], pathlib.Path.cwd())); s = d["skillResult"]
-        print("항목 | 스킬 | 이 화면 | 일치  (단위: %)")
-        for n, x, v in (("최대 낙폭", s["maxDrawdown"], extra["mdd"]["low"]), ("하루 95% VaR", s["var95"], extra["var1"]), ("연 변동성", s["volatility"], extra["vol"])):
+        extra = risk(prices(d["prices"], pathlib.Path.cwd())); s = d["quantstats"]
+        print("항목 | QuantStats | 이 화면 | 일치  (단위: %)")
+        # VaR는 대조하지 않는다: QuantStats는 정규분포를 가정하고, 이 화면은 과거 기록을 센다
+        for n, x, v in (("최대 낙폭", s["maxDrawdown"], extra["mdd"]["low"]), ("가장 나빴던 하루", s["worstDay"], extra["worst"]), ("연 변동성", s["volatility"], extra["vol"])):
             ok = num(x) and abs(abs(x) - v) < 0.1; same &= ok
             print(f"{n} | {x} | {v:.2f} | {'예' if ok else '아니요'}")
-        if not same: stop("스킬의 결과와 값이 다릅니다. 기간과 종가 열이 같은지 확인해 주세요. skillResult를 이 화면의 값으로 바꾸면 안 됩니다")
+        if not same: stop("QuantStats의 결과와 값이 다릅니다. 기간과 종가 열이 같은지 확인해 주세요. quantstats를 이 화면의 값으로 바꾸면 안 됩니다")
     pathlib.Path(out).write_text(render(d, extra), "utf8", newline="\n")
     print(f"완료: {out}")
 
