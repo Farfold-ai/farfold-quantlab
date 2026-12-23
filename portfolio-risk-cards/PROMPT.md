@@ -1,6 +1,6 @@
 # Claude Code에 붙여 넣을 프롬프트
 
-가이드의 스킬 1~5로 표 다섯 장을 받은 같은 대화에서, 이 저장소 폴더를 연 Claude Code에 아래를 그대로 붙여 넣습니다.
+가이드의 스킬 1~5로 표 다섯 장을 받은 Claude Code 대화에 아래를 붙여 넣습니다. Claude Code를 이 폴더 밖(가이드의 `risk` 폴더)에서 켰다면, 가이드에 있는 프롬프트처럼 파일 이름 앞에 `farfold-quantlab/portfolio-risk-cards/`를 붙입니다.
 
 ```text
 앞에서 받은 표 다섯 장(위험 기여도, 하루 VaR, 최대 낙폭, 변동성 비교, 비중 변화)의 숫자를 results.json으로 저장하고 카드를 그려 주세요.
