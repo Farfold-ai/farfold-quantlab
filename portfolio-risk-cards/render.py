@@ -194,20 +194,26 @@ def card5(sec, note, names):
 
 
 def build_cards(data):
+    # 표를 받은 스킬만 카드로 그린다(스킬 하나씩 진행하며 다시 그리는 용도)
     note = data.get("note") or DEFAULT_NOTE
     names = data.get("names", {})
     acct = data.get("account_krw")
-    div = need(data, "diversification", "")
-    wlabel, equal = weight_desc(div["rows"], "weight")
-    wlabel = f"equal weight {wlabel}" if equal else "custom weights"
     n = lambda s: s.get("note") or note
-    return [
-        card1(div, n(div), names),
-        card2(need(data, "forward_risk", ""), n(data["forward_risk"]), acct, wlabel),
-        card3(need(data, "historical_risk", ""), n(data["historical_risk"])),
-        card4(need(data, "volatility", ""), n(data["volatility"]), wlabel),
-        card5(need(data, "rebalancing", ""), n(data["rebalancing"]), names),
-    ]
+    # 비중 표시는 스킬 1의 비중, 없으면 스킬 5의 처음 비중을 쓴다
+    src = [(data[k]["rows"], f) for k, f in (("diversification", "weight"), ("rebalancing", "start_weight")) if data.get(k)]
+    wlabel = "custom weights"
+    if src:
+        w, equal = weight_desc(*src[0])
+        wlabel = f"equal weight {w}" if equal else wlabel
+    makers = [("diversification", lambda d: card1(d, n(d), names)),
+              ("forward_risk", lambda d: card2(d, n(d), acct, wlabel)),
+              ("historical_risk", lambda d: card3(d, n(d))),
+              ("volatility", lambda d: card4(d, n(d), wlabel)),
+              ("rebalancing", lambda d: card5(d, n(d), names))]
+    cards = [make(data[key]) for key, make in makers if data.get(key)]
+    if not cards:
+        raise ValueError("results.json: 카드로 그릴 표가 하나도 없습니다 (results.schema.md 참고)")
+    return cards
 
 
 def render_html(data):

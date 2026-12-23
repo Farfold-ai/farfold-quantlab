@@ -40,9 +40,15 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(cards[2]["rows"][0]["rec"], "not recovered")
         self.assertFalse(cards[1]["krw"])
 
-    def test_missing_section(self):
+    def test_partial_sections(self):
+        doc = render.render_html({"diversification": THREE["diversification"], "volatility": THREE["volatility"]})
+        self.assertEqual(doc.count("<canvas"), 2)
+        cards = json.loads(doc.split('type="application/json">')[1].split("</script>")[0])
+        self.assertEqual([c["type"] for c in cards], [1, 4])
+
+    def test_no_section(self):
         with self.assertRaises(ValueError):
-            render.render_html({"diversification": THREE["diversification"]})
+            render.render_html({"note": "x"})
 
     def test_script_escape(self):
         bad = json.loads(json.dumps(THREE))
