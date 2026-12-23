@@ -1,0 +1,45 @@
+{
+  "note": "예시 계산 · 가상 1,000만 원 계좌 · 과거 가격 · 종목 권유 아님",
+  "account_krw": 10000000,
+  "names": {"AAPL": "애플", "MSFT": "마이크로소프트", "NVDA": "엔비디아", "AMZN": "아마존", "TSLA": "테슬라"},
+  "diversification": {
+    "period": {"start": "2024-04-03", "end": "2025-04-02", "days": 251},
+    "rows": [
+      {"ticker": "AAPL", "weight": 20, "risk_share": 9.7},
+      {"ticker": "MSFT", "weight": 20, "risk_share": 10.7},
+      {"ticker": "AMZN", "weight": 20, "risk_share": 14.2},
+      {"ticker": "NVDA", "weight": 20, "risk_share": 28.1},
+      {"ticker": "TSLA", "weight": 20, "risk_share": 37.3}
+    ]
+  },
+  "forward_risk": {
+    "period": {"start": "2024-04-03", "end": "2025-04-02", "days": 251},
+    "confidence": 95,
+    "var_normal": -3.05,
+    "var_historical": -3.30,
+    "big_day": {"date": "2025-04-03", "change": -6.77, "label": "2025-04-03 = day after US tariff announcement"}
+  },
+  "historical_risk": {
+    "note": "예시 계산 · 테슬라 한 종목의 과거 가격 · 종목 권유 아님",
+    "period": {"start": "2021-06-01", "end": "2025-01-31"},
+    "rows": [
+      {"ticker": "TSLA", "peak": "2021-11-04", "trough": "2023-01-03", "max_drawdown": -73.6, "recovered": "2024-12-11"}
+    ]
+  },
+  "volatility": {
+    "base": {"start": "2024-04-03", "end": "2025-04-02", "days": 251, "std": 1.86},
+    "recent": {"start": "2025-04-03", "end": "2025-04-09", "days": 5, "std": 9.30},
+    "notes": ["window B includes a −6.77% day and a +15.77% day", "volatility counts moves in both directions"]
+  },
+  "rebalancing": {
+    "start": "2024-04-02",
+    "asof": "2024-12-17",
+    "rows": [
+      {"ticker": "AAPL", "start_weight": 20, "weight": 18.36},
+      {"ticker": "MSFT", "start_weight": 20, "weight": 13.21},
+      {"ticker": "NVDA", "start_weight": 20, "weight": 17.76},
+      {"ticker": "AMZN", "start_weight": 20, "weight": 15.59},
+      {"ticker": "TSLA", "start_weight": 20, "weight": 35.08}
+    ]
+  }
+}
